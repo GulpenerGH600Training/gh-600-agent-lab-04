@@ -1,0 +1,151 @@
+# Twee agents beoordelen een pull request parallel.
+# Vereist: repositorysecret COPILOT_PAT met de permissie Copilot Requests.
+name: Agent review
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Nummer van de pull request
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+env:
+  PR: ${{ github.event.pull_request.number || inputs.pr }}
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'agent-review') ||
+      (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'agent-review'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [reviewer, security-auditor]
+    steps:
+      - name: PR-gegevens ophalen
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ ! "$PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Het PR-nummer moet een positief geheel getal zijn."
+            exit 1
+          fi
+          metadata="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}")"
+          base="$(jq -er '.base.ref' <<< "$metadata")"
+          head="${EVENT_HEAD_SHA:-$(jq -er '.head.sha' <<< "$metadata")}"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ steps.pr.outputs.head }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Copilot CLI installeren
+        run: npm install -g @github/copilot
+
+      - name: Token controleren
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+        run: |
+          if [ -z "$COPILOT_GITHUB_TOKEN" ]; then
+            echo "::error::Repositorysecret COPILOT_PAT ontbreekt."
+            exit 1
+          fi
+
+      # De agents kunnen geen shell gebruiken; de workflow levert de diff aan.
+      - name: Diff klaarzetten
+        env:
+          BASE: ${{ steps.pr.outputs.base }}
+        run: git diff "origin/${BASE}...HEAD" > pr.diff
+
+      - name: ${{ matrix.agent }} laten beoordelen
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+        run: |
+          copilot --agent "${{ matrix.agent }}" --silent --no-ask-user \
+            --deny-tool='shell' --deny-tool='write' \
+            -p "Beoordeel pull request #${PR}. De wijzigingen staan in het bestand pr.diff. Lees ook de gewijzigde bestanden zelf en het gekoppelde plan in docs/plannen/ als dat er is. Antwoord alleen in het formaat uit je instructies." \
+            > "${{ matrix.agent }}.md"
+          if [ ! -s "${{ matrix.agent }}.md" ]; then
+            echo "::error::De agent leverde geen review."
+            exit 1
+          fi
+
+      - name: Review bewaren
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ matrix.agent }}
+          path: ${{ matrix.agent }}.md
+          if-no-files-found: error
+
+  consolidate:
+    needs: review
+    if: ${{ !cancelled() && needs.review.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Reviews ophalen
+        id: download
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: review-*
+          merge-multiple: true
+
+      - name: Samenvatting op de PR en in de run
+        id: summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_RESULT: ${{ needs.review.result }}
+          DOWNLOAD_RESULT: ${{ steps.download.outcome }}
+        run: |
+          complete=true
+          if [ "$REVIEW_RESULT" != success ] || [ "$DOWNLOAD_RESULT" != success ] ||
+             [ ! -s reviewer.md ] || [ ! -s security-auditor.md ]; then
+            complete=false
+          fi
+          echo "complete=$complete" >> "$GITHUB_OUTPUT"
+          {
+            if [ "$complete" != true ]; then
+              echo "> **Waarschuwing: onvolledige review.** Niet alle reviews zijn beschikbaar."
+              echo
+            fi
+            echo "# Agent review voor #${PR}"
+            echo
+            echo "_[Workflowrun](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}); een mens beslist over de merge._"
+            echo
+            if [ -s reviewer.md ]; then cat reviewer.md; else echo "_reviewer: geen uitvoer, zie de run._"; fi
+            echo
+            if [ -s security-auditor.md ]; then cat security-auditor.md; else echo "_security-auditor: geen uitvoer, zie de run._"; fi
+          } > samenvatting.md
+          cat samenvatting.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file samenvatting.md
+
+      - name: Onvolledige review laten falen
+        if: steps.summary.outputs.complete != 'true'
+        run: |
+          echo "::error::De agentreview is onvolledig; zie de samenvatting."
+          exit 1
