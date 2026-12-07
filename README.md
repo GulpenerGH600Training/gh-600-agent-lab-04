@@ -39,6 +39,8 @@ Issue (user story)
 2. Ga in je nieuwe repo naar **Actions** > **Oefenissues aanmaken** > **Run workflow**. Je krijgt vier issues.
 3. Lokaal (optioneel): `npm test`. Je hebt Node.js 22 nodig, verder niets.
 
+De workflow maakt ook het label `agent-taak` aan. Gebruik daarna **Issues** > **New issue** > **Agenttaak** om een agenttaak met alle benodigde onderdelen vast te leggen.
+
 ## De app
 
 | Pad | Inhoud |

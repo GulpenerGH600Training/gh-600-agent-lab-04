@@ -19,7 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for label in bug user-story security incident; do
+          for label in bug user-story security incident agent-taak; do
             gh label create "$label" --force >/dev/null
           done
 
