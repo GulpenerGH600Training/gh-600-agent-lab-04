@@ -11,6 +11,22 @@ test('nul kilometer geeft geen vergoeding', () => {
   assert.equal(vergoedeKilometers(0), 0);
 });
 
+test('1 kilometer wordt volledig vergoed', () => {
+  assert.equal(berekenVergoeding({ categorie: 'kilometers', kilometers: 1 }).uitTeKeren, 0.23);
+});
+
+test('10 kilometer wordt volledig vergoed', () => {
+  assert.equal(berekenVergoeding({ categorie: 'kilometers', kilometers: 10 }).uitTeKeren, 2.3);
+});
+
+test('150 kilometer wordt volledig vergoed', () => {
+  assert.equal(berekenVergoeding({ categorie: 'kilometers', kilometers: 150 }).uitTeKeren, 34.5);
+});
+
+test('151 kilometer wordt begrensd op 150 vergoede kilometers', () => {
+  assert.equal(berekenVergoeding({ categorie: 'kilometers', kilometers: 151 }).uitTeKeren, 34.5);
+});
+
 test('maximaal 150 kilometer per declaratie', () => {
   assert.equal(vergoedeKilometers(200), 150);
 });
