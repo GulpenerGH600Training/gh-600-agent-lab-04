@@ -53,3 +53,29 @@ test('onbekende categorie wordt geweigerd', () => {
 test('bedrag van nul wordt geweigerd', () => {
   assert.throws(() => berekenVergoeding({ categorie: 'hotel', bedrag: '0,00' }), VergoedingFout);
 });
+
+test('een uitkering van exact 250 euro vereist goedkeuring door een teamleider', () => {
+  const { opbouw } = berekenVergoeding({ categorie: 'ov', bedrag: 250 });
+  assert.equal(opbouw.goedkeuring, 'teamleider');
+});
+
+test('een uitkering boven 250 euro vereist goedkeuring door een manager', () => {
+  const { opbouw } = berekenVergoeding({ categorie: 'ov', bedrag: 250.01 });
+  assert.equal(opbouw.goedkeuring, 'manager');
+});
+
+test('goedkeuring is gebaseerd op het afgetopte bedrag', () => {
+  const { uitTeKeren, opbouw } = berekenVergoeding({ categorie: 'hotel', bedrag: 300 });
+  assert.equal(uitTeKeren, 250);
+  assert.equal(opbouw.goedkeuring, 'teamleider');
+});
+
+test('een opleiding boven 250 euro vereist goedkeuring door een manager', () => {
+  const { opbouw } = berekenVergoeding({ categorie: 'opleiding', bedrag: 1000 });
+  assert.equal(opbouw.goedkeuring, 'manager');
+});
+
+test('een kilometerdeclaratie vereist goedkeuring door een teamleider', () => {
+  const { opbouw } = berekenVergoeding({ categorie: 'kilometers', kilometers: 200 });
+  assert.equal(opbouw.goedkeuring, 'teamleider');
+});

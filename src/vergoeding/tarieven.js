@@ -6,6 +6,7 @@ export const CATEGORIEEN = ['kilometers', 'ov', 'maaltijd', 'hotel', 'opleiding'
 // Kilometervergoeding: per gereden kilometer, maximaal 150 km per declaratie.
 export const KM_TARIEF = 0.23;
 export const MAX_KM_PER_DECLARATIE = 150;
+export const GOEDKEURING_DREMPEL = 250;
 
 // Maximaal uit te keren bedrag per declaratie, per categorie. null = geen maximum.
 export const MAXIMUM_PER_CATEGORIE = {

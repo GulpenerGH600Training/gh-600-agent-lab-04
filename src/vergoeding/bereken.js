@@ -1,4 +1,10 @@
-import { CATEGORIEEN, KM_TARIEF, MAX_KM_PER_DECLARATIE, MAXIMUM_PER_CATEGORIE } from './tarieven.js';
+import {
+  CATEGORIEEN,
+  GOEDKEURING_DREMPEL,
+  KM_TARIEF,
+  MAX_KM_PER_DECLARATIE,
+  MAXIMUM_PER_CATEGORIE,
+} from './tarieven.js';
 
 export class VergoedingFout extends Error {
   constructor(message) {
@@ -22,9 +28,17 @@ export function berekenVergoeding(declaratie) {
 
   if (categorie === 'kilometers') {
     const vergoed = vergoedeKilometers(declaratie.kilometers);
+    const uitTeKeren = rondAf(vergoed * KM_TARIEF);
+    const goedkeuring = uitTeKeren > GOEDKEURING_DREMPEL ? 'manager' : 'teamleider';
     return {
-      uitTeKeren: rondAf(vergoed * KM_TARIEF),
-      opbouw: { categorie, kilometers: declaratie.kilometers, vergoedeKilometers: vergoed, tarief: KM_TARIEF },
+      uitTeKeren,
+      opbouw: {
+        categorie,
+        kilometers: declaratie.kilometers,
+        vergoedeKilometers: vergoed,
+        tarief: KM_TARIEF,
+        goedkeuring,
+      },
     };
   }
 
@@ -34,10 +48,11 @@ export function berekenVergoeding(declaratie) {
   }
   const maximum = MAXIMUM_PER_CATEGORIE[categorie];
   const uitTeKeren = rondAf(maximum === null ? ingediend : Math.min(ingediend, maximum));
+  const goedkeuring = uitTeKeren > GOEDKEURING_DREMPEL ? 'manager' : 'teamleider';
 
   return {
     uitTeKeren,
-    opbouw: { categorie, ingediend, maximum, afgetopt: uitTeKeren < ingediend },
+    opbouw: { categorie, ingediend, maximum, afgetopt: uitTeKeren < ingediend, goedkeuring },
   };
 }
 
