@@ -41,6 +41,8 @@ Issue (user story)
 
 De workflow maakt ook het label `agent-taak` aan. Gebruik daarna **Issues** > **New issue** > **Agenttaak** om een agenttaak met alle benodigde onderdelen vast te leggen.
 
+Voor een agentreview voeg je het label `agent-review` toe aan een pull request, of start je de workflow **Agent review** handmatig met het PR-nummer. Zorg dat de PR-branch de agentdefinities bevat: de workflow gebruikt de bestanden uit de PR-branch.
+
 ## De app
 
 | Pad | Inhoud |
