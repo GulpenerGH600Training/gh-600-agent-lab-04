@@ -1,3 +1,4 @@
+// HTTP-API van de declaratiedesk.
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { berekenVergoeding, VergoedingFout } from './vergoeding/bereken.js';
